@@ -12,6 +12,19 @@ Open-source, self-hosted AI chatbot widget for any website. Drop in one `<script
 - **Embeddable** vanilla TypeScript widget with Shadow DOM isolation
 - **Themeable** colors, copy, avatar, starter questions, and per-tenant defaults
 
+## Quick Links
+
+- [Prerequisites](#prerequisites)
+- [Quick Start](#quick-start)
+- [Environment Variables](#environment-variables)
+- [Widget](#widget)
+- [Knowledge Base](#knowledge-base)
+- [Tenants](#tenants)
+- [Guardrails](#guardrails)
+- [Development](#development)
+- [Deployment](#deployment)
+- [API](#api)
+
 ## Prerequisites
 
 - **Node.js** 20+
