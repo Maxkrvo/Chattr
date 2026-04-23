@@ -1,15 +1,22 @@
-import { buildHandoffActions, detectChatLanguageFromTexts, type ChatConfidence, type ChatLanguage, type HandoffAction, type SourceCard } from "@chattr/shared";
+import { buildHandoffActions, type ChatLanguage, type HandoffAction } from "@chattr/shared";
 import { resolveTheme } from "./theme/engine";
 import { WidgetContainer } from "./ui/container";
 import { ChatBubble } from "./ui/bubble";
 import { ChatWindow } from "./ui/chat-window";
-import { MessageComponent, type MessageData } from "./ui/message";
-import { ChatStreamParser } from "./chat/stream-parser";
 import { ChatApiClient } from "./chat/api-client";
 import { WidgetSessionStore } from "./chat/session-store";
 import { RepeatedQuestionTracker } from "./chat/repeat-tracker";
 import { getWidgetCopy, buildRepeatEscalationMessage } from "./copy";
 import type { WidgetConfig, WidgetFeedbackPayload, WidgetHistoryMessage } from "./types";
+import {
+  buildConversationTranscript,
+  getCurrentConversationLanguage,
+  getLastUserQuestion,
+  getStarterSuggestions,
+  hasRepeatEscalation,
+} from "./chat/conversation";
+import { renderJsonAssistantResponse, StreamResponseRenderer } from "./chat/response-renderer";
+import { restoreSessionMessages } from "./chat/session-renderer";
 
 export class Widget {
   private container: WidgetContainer;
@@ -21,11 +28,7 @@ export class Widget {
   private isOpen = false;
   private hasShownWelcomeMessage = false;
   private messageHistory: WidgetHistoryMessage[] = [];
-  private currentAssistantMsg: MessageComponent | null = null;
-  private pendingSources: SourceCard[] = [];
-  private pendingSuggestions: string[] = [];
-  private pendingHandoffActions: HandoffAction[] = [];
-  private pendingConfidence: ChatConfidence = "high";
+  private streamRenderer: StreamResponseRenderer;
 
   constructor(private config: WidgetConfig) {
     const theme = resolveTheme(config.theme);
@@ -45,6 +48,17 @@ export class Widget {
       () => this.toggle()
     );
     this.chatWindow.mount(this.container.shadow);
+
+    this.streamRenderer = new StreamResponseRenderer({
+      chatWindow: this.chatWindow,
+      getLanguage: () => this.getCurrentLanguage(),
+      getUserQuestion: () => this.getLastUserQuestion(),
+      getStarterSuggestions: (question) => this.getStarterSuggestions(question),
+      getHandoffActions: (language) => this.getHandoffActions(language),
+      onSend: (question) => this.handleSend(question),
+      onHandoffAction: (action) => this.handleHandoffAction(action),
+      onFeedbackSubmit: (payload) => this.submitFeedback(payload),
+    });
 
     this.restoreSession();
 
@@ -75,7 +89,7 @@ export class Widget {
       id: crypto.randomUUID(), role: "assistant",
       content: this.config.welcomeMessage || copy.defaultWelcomeMessage, language,
     };
-    const welcomeComponent = this.chatWindow.addMessage(welcomeMessage as MessageData, copy);
+    const welcomeComponent = this.chatWindow.addMessage(welcomeMessage, copy);
     if (this.config.starterQuestions?.length) {
       welcomeComponent.setSuggestions(this.config.starterQuestions.slice(0, 3), (q) => this.handleSend(q));
     }
@@ -86,9 +100,9 @@ export class Widget {
   private async handleSend(text: string) {
     const userMsg: WidgetHistoryMessage = { id: crypto.randomUUID(), role: "user", content: text };
     this.messageHistory.push(userMsg);
-    this.chatWindow.addMessage(userMsg as MessageData, getWidgetCopy(this.getCurrentLanguage()));
+    this.chatWindow.addMessage(userMsg, getWidgetCopy(this.getCurrentLanguage()));
 
-    if (this.repeatTracker.shouldEscalate(text) && this.config.escalation) {
+    if (this.repeatTracker.shouldEscalate(text) && hasRepeatEscalation(this.config.escalation)) {
       const language = this.getCurrentLanguage();
       const handoffActions = this.getHandoffActions(language);
       const escalationMsg: WidgetHistoryMessage = {
@@ -96,7 +110,7 @@ export class Widget {
         content: buildRepeatEscalationMessage(language, this.config.escalation),
         handoffActions, suggestions: this.getStarterSuggestions(text), language,
       };
-      const component = this.chatWindow.addMessage(escalationMsg as MessageData, getWidgetCopy(language));
+      const component = this.chatWindow.addMessage(escalationMsg, getWidgetCopy(language));
       if (handoffActions.length) component.setHandoffActions(handoffActions, (a) => this.handleHandoffAction(a));
       if (escalationMsg.suggestions?.length) component.setSuggestions(escalationMsg.suggestions, (q) => this.handleSend(q));
       this.messageHistory.push(escalationMsg);
@@ -126,85 +140,31 @@ export class Widget {
     if (result.kind === "json") {
       this.chatWindow.hideTyping();
       const language = this.getCurrentLanguage();
-      const copy = getWidgetCopy(language);
       const userQuestion = this.getLastUserQuestion();
       const suggestions = result.data.suggestions?.length ? result.data.suggestions : this.getStarterSuggestions(userQuestion);
       const handoffActions = result.data.handoffActions?.length ? result.data.handoffActions : this.getHandoffActions(language);
-      const msg: WidgetHistoryMessage = {
-        id: crypto.randomUUID(), role: "assistant", content: result.data.message,
-        feedbackEnabled: true, feedbackQuestion: userQuestion, suggestions, handoffActions, language,
-      };
-      const component = this.chatWindow.addMessage(msg as MessageData, copy);
-      component.setFeedback(true, { question: userQuestion, onSubmit: (p) => this.submitFeedback(p) });
-      if (suggestions.length) component.setSuggestions(suggestions, (q) => this.handleSend(q));
-      if (handoffActions.length) component.setHandoffActions(handoffActions, (a) => this.handleHandoffAction(a));
+      const msg = renderJsonAssistantResponse({
+        chatWindow: this.chatWindow,
+        language,
+        response: result.data,
+        userQuestion,
+        suggestions,
+        handoffActions,
+        onSend: (question) => this.handleSend(question),
+        onHandoffAction: (action) => this.handleHandoffAction(action),
+        onFeedbackSubmit: (payload) => this.submitFeedback(payload),
+      });
       this.messageHistory.push(msg);
       this.saveSession();
       this.chatWindow.setLoading(false);
       return;
     }
 
-    const reader = result.response.body?.getReader();
-    if (!reader) throw new Error("No response body");
-
-    this.currentAssistantMsg = null;
-    this.pendingSources = [];
-    this.pendingSuggestions = [];
-    this.pendingHandoffActions = [];
-    this.pendingConfidence = "high";
-    const decoder = new TextDecoder();
-    const parser = new ChatStreamParser();
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      for (const event of parser.push(decoder.decode(value, { stream: true }))) {
-        if (event.kind === "text") {
-          if (!this.currentAssistantMsg) {
-            this.chatWindow.hideTyping();
-            const language = this.getCurrentLanguage();
-            const copy = getWidgetCopy(language);
-            const assistantMsg: WidgetHistoryMessage = { id: crypto.randomUUID(), role: "assistant", content: "", language };
-            this.currentAssistantMsg = this.chatWindow.addMessage(assistantMsg as MessageData, copy);
-          }
-          this.currentAssistantMsg.appendContent(event.text);
-          this.chatWindow.scrollToBottom();
-        } else if (event.kind === "source") {
-          if (!this.pendingSources.some((s) => s.url === event.source.url)) {
-            this.pendingSources = [...this.pendingSources, event.source];
-          }
-        } else if (event.kind === "data") {
-          for (const item of event.items) {
-            if (item.type === "suggestions") this.pendingSuggestions = item.suggestions.slice(0, 3);
-            else if (item.type === "handoffActions") this.pendingHandoffActions = item.actions;
-            else if (item.type === "confidence") this.pendingConfidence = item.confidence;
-          }
-        }
-      }
-    }
-    for (const event of parser.flush()) {
-      if (event.kind === "text" && this.currentAssistantMsg) this.currentAssistantMsg.appendContent(event.text);
-    }
-
-    if (this.currentAssistantMsg) {
-      const language = this.getCurrentLanguage();
-      const userQuestion = this.getLastUserQuestion();
-      const suggestions = this.pendingSuggestions.length ? this.pendingSuggestions : this.getStarterSuggestions(userQuestion);
-      const handoffActions = this.pendingHandoffActions.length ? this.pendingHandoffActions : this.getHandoffActions(language);
-      this.currentAssistantMsg.setConfidence(this.pendingConfidence);
-      if (this.pendingSources.length) this.currentAssistantMsg.setSources(this.pendingSources);
-      if (suggestions.length) this.currentAssistantMsg.setSuggestions(suggestions, (q) => this.handleSend(q));
-      if (handoffActions.length) this.currentAssistantMsg.setHandoffActions(handoffActions, (a) => this.handleHandoffAction(a));
-      this.currentAssistantMsg.setFeedback(true, { question: userQuestion, onSubmit: (p) => this.submitFeedback(p) });
-      this.messageHistory.push({
-        id: this.currentAssistantMsg.data.id, role: "assistant", content: this.currentAssistantMsg.content,
-        confidence: this.pendingConfidence, sources: this.pendingSources, suggestions, handoffActions,
-        feedbackEnabled: true, feedbackQuestion: userQuestion,
-      });
+    const message = await this.streamRenderer.consume(result.response);
+    if (message) {
+      this.messageHistory.push(message);
       this.saveSession();
     }
-
-    this.currentAssistantMsg = null;
     this.chatWindow.setLoading(false);
   }
 
@@ -213,14 +173,11 @@ export class Widget {
   }
 
   private getStarterSuggestions(currentQuestion?: string): string[] {
-    return (this.config.starterQuestions ?? []).filter((q) => q !== currentQuestion).slice(0, 3);
+    return getStarterSuggestions(this.config.starterQuestions, currentQuestion);
   }
 
   private getLastUserQuestion(): string | undefined {
-    for (let i = this.messageHistory.length - 1; i >= 0; i--) {
-      if (this.messageHistory[i].role === "user") return this.messageHistory[i].content;
-    }
-    return undefined;
+    return getLastUserQuestion(this.messageHistory);
   }
 
   private async handleHandoffAction(action: HandoffAction) {
@@ -234,10 +191,7 @@ export class Widget {
   }
 
   private buildTranscript(): string {
-    const language = this.getCurrentLanguage();
-    const userLabel = language === "en" ? "User" : "Gebruiker";
-    const assistantLabel = language === "en" ? "Assistant" : "Assistent";
-    return this.messageHistory.map((m) => `${m.role === "user" ? userLabel : assistantLabel}: ${m.content}`).join("\n\n");
+    return buildConversationTranscript(this.messageHistory, this.getCurrentLanguage());
   }
 
   private async submitFeedback(payload: WidgetFeedbackPayload) {
@@ -258,23 +212,18 @@ export class Widget {
     if (!session) return;
     this.hasShownWelcomeMessage = session.welcomed;
     this.messageHistory = session.messages;
-    for (const message of session.messages) {
-      const copy = getWidgetCopy(message.language ?? this.config.preferredLanguage);
-      const component = this.chatWindow.addMessage(message as MessageData, copy);
-      if (message.role === "assistant") {
-        if (message.confidence) component.setConfidence(message.confidence);
-        if (message.sources?.length) component.setSources(message.sources);
-        if (message.suggestions?.length) component.setSuggestions(message.suggestions, (q) => this.handleSend(q));
-        if (message.handoffActions?.length) component.setHandoffActions(message.handoffActions, (a) => this.handleHandoffAction(a));
-        if (message.feedbackEnabled) component.setFeedback(true, { question: message.feedbackQuestion, onSubmit: (p) => this.submitFeedback(p) });
-      }
-    }
+    restoreSessionMessages({
+      messages: session.messages,
+      preferredLanguage: this.config.preferredLanguage,
+      chatWindow: this.chatWindow,
+      onSend: (question) => this.handleSend(question),
+      onHandoffAction: (action) => this.handleHandoffAction(action),
+      onFeedbackSubmit: (payload) => this.submitFeedback(payload),
+    });
   }
 
   private getCurrentLanguage(): ChatLanguage {
-    const recent = this.messageHistory.filter((m) => m.role === "user").slice(-3).map((m) => m.content);
-    if (recent.length === 0) return this.config.preferredLanguage;
-    return detectChatLanguageFromTexts(recent);
+    return getCurrentConversationLanguage(this.messageHistory, this.config.preferredLanguage);
   }
 
   destroy() {

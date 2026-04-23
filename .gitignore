@@ -6,4 +6,5 @@ dist
 .env.local
 *.db
 apps/server/data/
+apps/server/public/widget.js
 .DS_Store
