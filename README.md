@@ -33,9 +33,9 @@ pnpm install
 pnpm onboard
 ```
 
-`pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and patches `apps/server/tenants.json`. Re-run any time to update.
+`pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and patches `apps/server/tenants.json`, then offers to seed bundled demo content so the bot answers questions out of the box. Re-run any time to update.
 
-Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env` and edit `apps/server/tenants.json` by hand.
+Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env`, edit `apps/server/tenants.json`, then run `pnpm seed-demo` to load the bundled FAQ content (or `pnpm --filter @chattr/server scrape-ingest --tenant default` to scrape your own site).
 
 Then build and run:
 

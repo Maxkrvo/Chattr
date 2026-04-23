@@ -143,19 +143,39 @@ async function main() {
   console.log(`  ${ENV_PATH}`);
   console.log(`  ${TENANTS_PATH}`);
 
-  // ── Optional immediate scrape ──
-  const wantScrape = await ask(`\nScrape ${scrapeUrl} now and ingest into the vector store? (y/n)`, "n");
+  // ── Initial content ──
+  console.log("\nLoad some content so the bot has something to answer with?");
+  console.log("  d) Demo content (5 generic FAQ pages — works instantly, no network needed)");
+  console.log(`  s) Scrape ${scrapeUrl} now (requires the URL to be reachable)`);
+  console.log("  n) Skip — I'll ingest content myself later");
+  const contentChoice = (await ask("Choose d/s/n", "d")).toLowerCase();
   rl.close();
 
-  if (wantScrape.toLowerCase().startsWith("y")) {
+  const repoRoot = resolveServerPath("..", "..");
+
+  if (contentChoice.startsWith("s")) {
     console.log("\nRunning scrape-ingest...");
     const { spawnSync } = await import("node:child_process");
-    const result = spawnSync("pnpm", ["--filter", "@chattr/server", "scrape-ingest", "--tenant", "default"], {
+    const result = spawnSync("pnpm", ["--filter", "@chattr/server", "run", "scrape-ingest", "--", "--tenant", "default"], {
       stdio: "inherit",
-      cwd: resolveServerPath("..", ".."),
+      cwd: repoRoot,
     });
     if (result.status !== 0) {
-      console.error("\nScrape failed. You can retry with: pnpm --filter @chattr/server scrape-ingest --tenant default");
+      console.error("\nScrape failed. You can retry with: pnpm --filter @chattr/server run scrape-ingest -- --tenant default");
+      console.error("Or seed bundled demo content instead: pnpm seed-demo");
+      process.exit(result.status ?? 1);
+    }
+  } else if (contentChoice.startsWith("n")) {
+    console.log("\nSkipping content ingest. Run `pnpm seed-demo` later for bundled demo content, or `pnpm --filter @chattr/server run scrape-ingest -- --tenant default` to scrape your site.");
+  } else {
+    console.log("\nSeeding demo content...");
+    const { spawnSync } = await import("node:child_process");
+    const result = spawnSync("pnpm", ["--filter", "@chattr/server", "run", "seed-demo"], {
+      stdio: "inherit",
+      cwd: repoRoot,
+    });
+    if (result.status !== 0) {
+      console.error("\nSeed failed. You can retry with: pnpm seed-demo");
       process.exit(result.status ?? 1);
     }
   }

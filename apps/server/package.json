@@ -11,6 +11,7 @@
     "ingest:local": "tsx --env-file=.env.local src/scripts/ingest.ts",
     "scrape-ingest": "tsx src/scripts/scrape-ingest.ts",
     "scrape-ingest:local": "tsx --env-file=.env.local src/scripts/scrape-ingest.ts",
+    "seed-demo": "tsx src/scripts/seed-demo.ts",
     "check-retrieval": "tsx src/scripts/check-retrieval.ts",
     "check-retrieval:local": "tsx --env-file=.env.local src/scripts/check-retrieval.ts",
     "report-chat-ops": "tsx src/scripts/report-chat-ops.ts",
