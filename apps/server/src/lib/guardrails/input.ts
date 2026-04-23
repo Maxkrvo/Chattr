@@ -1,3 +1,4 @@
+import type { ChatLanguage } from "@chattr/shared";
 import type { GuardrailsConfig, GuardrailResult } from "./types";
 
 // ── Rate Limiting ──
@@ -13,7 +14,11 @@ setInterval(() => {
   }
 }, 300_000);
 
-export function checkRateLimit(key: string, config: GuardrailsConfig): GuardrailResult {
+export function checkRateLimit(
+  key: string,
+  config: GuardrailsConfig,
+  language: ChatLanguage
+): GuardrailResult {
   const maxCount = config.inputGuardrails.rateLimitCount ?? 20;
   const windowMs = (config.inputGuardrails.rateLimitWindowSeconds ?? 60) * 1000;
   const now = Date.now();
@@ -31,7 +36,9 @@ export function checkRateLimit(key: string, config: GuardrailsConfig): Guardrail
     return {
       allowed: false,
       reason: `Rate limit exceeded: ${maxCount} messages per ${config.inputGuardrails.rateLimitWindowSeconds ?? 60}s`,
-      cannedResponse: "You're sending messages too quickly. Please wait a moment and try again.",
+      cannedResponse: language === "nl"
+        ? "U stuurt te snel berichten. Wacht even en probeer het opnieuw."
+        : "You're sending messages too quickly. Please wait a moment and try again.",
     };
   }
 
@@ -168,7 +175,10 @@ const INJECTION_PATTERNS: Array<{ pattern: RegExp; weight: number; label: string
 
 const BLOCK_THRESHOLD = 0.8;
 
-export function detectPromptInjection(message: string): GuardrailResult {
+export function detectPromptInjection(
+  message: string,
+  language: ChatLanguage
+): GuardrailResult {
   let totalScore = 0;
   const matched: string[] = [];
 
@@ -183,7 +193,9 @@ export function detectPromptInjection(message: string): GuardrailResult {
     return {
       allowed: false,
       reason: `Prompt injection detected (score: ${totalScore.toFixed(2)}, patterns: ${matched.join(", ")})`,
-      cannedResponse: "I'm not able to change my instructions or role. How can I help you with your actual question?",
+      cannedResponse: language === "nl"
+        ? "Ik kan mijn instructies of rol niet aanpassen. Hoe kan ik u helpen met uw echte vraag?"
+        : "I'm not able to change my instructions or role. How can I help you with your actual question?",
     };
   }
 
@@ -212,7 +224,11 @@ export function checkRedirects(message: string, config: GuardrailsConfig): Guard
   return { allowed: true };
 }
 
-export function checkForbiddenTopics(message: string, config: GuardrailsConfig): GuardrailResult {
+export function checkForbiddenTopics(
+  message: string,
+  config: GuardrailsConfig,
+  language: ChatLanguage
+): GuardrailResult {
   const forbidden = config.rules.forbiddenTopics;
   if (!forbidden?.length) return { allowed: true };
 
@@ -223,7 +239,9 @@ export function checkForbiddenTopics(message: string, config: GuardrailsConfig):
       return {
         allowed: false,
         reason: `Forbidden topic detected: "${topic}"`,
-        cannedResponse: `I'm not able to discuss ${topic}. Is there something else I can help you with?`,
+        cannedResponse: language === "nl"
+          ? `Ik kan ${topic} niet bespreken. Is er iets anders waarmee ik u kan helpen?`
+          : `I'm not able to discuss ${topic}. Is there something else I can help you with?`,
       };
     }
   }

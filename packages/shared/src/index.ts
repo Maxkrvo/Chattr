@@ -126,13 +126,15 @@ const DUTCH_WORDS = new Set([
   "u", "uw", "heeft", "heb", "hebt", "kunt", "moet", "moeten",
   "welke", "deze", "die", "dan", "bij", "contact", "ondersteuning",
   "product", "producten", "bestelling", "verzending", "retour",
+  "terugbetaling", "aanvraag", "aanvragen", "helpen", "hulp",
 ]);
 
 const ENGLISH_WORDS = new Set([
   "the", "and", "for", "you", "your", "with", "what", "how", "where",
-  "when", "can", "could", "should", "have", "has", "need", "needs",
+  "when", "do", "can", "could", "should", "have", "has", "need", "needs",
   "support", "contact", "product", "products", "order", "shipping",
-  "return", "returns", "pricing", "plan", "plans", "account",
+  "return", "returns", "refund", "request", "pricing", "plan", "plans",
+  "account", "help", "billing",
 ]);
 
 export function detectChatLanguage(text: string): ChatLanguage {
@@ -162,11 +164,15 @@ export function detectChatLanguageFromTexts(texts: string[]): ChatLanguage {
     return "en";
   }
 
-  if (englishHits >= 2 && englishHits > dutchHits + 1) {
+  if (englishHits > dutchHits) {
     return "en";
   }
 
-  return "nl";
+  if (dutchHits > englishHits) {
+    return "nl";
+  }
+
+  return "en";
 }
 
 export function normalizeQuestion(text: string): string {

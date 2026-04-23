@@ -121,6 +121,28 @@ Embed the widget on any page:
 
 If you want the widget to auto-load tenant defaults such as avatar, starter questions, and escalation links, keep `data-tenant` aligned with a tenant in `apps/server/tenants.json`.
 
+## Language Support
+
+Chattr currently supports two UI/chat language modes:
+
+- `en` (english)
+- `nl` (dutch)
+
+By default, Chattr uses heuristic language detection based on the user's recent messages. That affects:
+
+- widget UI copy
+- fallback and handoff messaging
+- follow-up suggestions
+- the server prompt, which now explicitly tells the model to answer in the detected language
+
+If you want predictable behavior on a single-language site, set `data-language="en"` or `data-language="nl"` on the widget script tag.
+
+Notes:
+
+- Automatic detection is best-effort, not perfect language ID.
+- Mixed-language conversations follow the most recent user language signal.
+- Languages other than English and Dutch are not first-class supported yet and will generally fall back to English behavior.
+
 ## Knowledge Base
 
 Chattr supports two ingestion paths:

@@ -42,6 +42,8 @@ chatRoute.post("/", async (c) => {
     return c.json({ error: "No user message found" }, 400);
   }
 
+  const language = detectChatLanguage(lastUserMessage.content);
+
   const clientKey = c.req.header("x-forwarded-for")
     || c.req.header("x-real-ip")
     || "unknown";
@@ -51,12 +53,13 @@ chatRoute.post("/", async (c) => {
     messageHistory: messages.map((m) => ({ role: m.role, content: m.content })),
     clientKey,
     config,
+    language,
   });
 
   logRuntimeEvent("info", "chat_request_received", {
     requestId,
     tenantId,
-    language: detectChatLanguage(lastUserMessage.content),
+    language,
     messageCount: messages.length,
     contextProvided: Boolean(context),
     ...createLoggedTextField("question", lastUserMessage.content),
@@ -80,7 +83,6 @@ chatRoute.post("/", async (c) => {
   // Use sanitized message for RAG retrieval
   const intent = detectChatIntent(tenantId, inputResult.sanitizedMessage!);
   const retrieval = await retrieveContext(inputResult.sanitizedMessage!, 5, tenant.dbPath, { intent });
-  const language = detectChatLanguage(lastUserMessage.content);
   const followUpSuggestions = buildFollowUpSuggestions({
     query: inputResult.sanitizedMessage!,
     sources: retrieval.sources,
@@ -134,6 +136,7 @@ chatRoute.post("/", async (c) => {
   const operatorPrompt = tenant.systemPrompt || getEnv("CHATTR_SYSTEM_PROMPT");
   const systemPrompt = buildSystemPrompt({
     config,
+    language,
     operatorPrompt,
     pageContext: context,
     ragContext: retrieval.context,
@@ -182,6 +185,7 @@ chatRoute.post("/", async (c) => {
         generatedText,
         systemPrompt,
         config,
+        language,
       });
 
       if (!outputResult.allowed) {
@@ -193,7 +197,10 @@ chatRoute.post("/", async (c) => {
           ...createLoggedTextField("answer", generatedText),
         });
 
-        const blockedMessage = outputResult.cannedResponse || "I'm sorry, something went wrong. How else can I help you?";
+        const blockedMessage = outputResult.cannedResponse
+          || (language === "nl"
+            ? "Sorry, er ging iets mis. Waarmee kan ik u verder helpen?"
+            : "I'm sorry, something went wrong. How else can I help you?");
 
         dataStream.writeData({
           type: "retracted",

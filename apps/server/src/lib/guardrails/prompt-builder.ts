@@ -1,5 +1,5 @@
 import type { GuardrailsConfig } from "./types";
-import type { TenantEscalation } from "@chattr/shared";
+import type { ChatLanguage, TenantEscalation } from "@chattr/shared";
 
 /**
  * Builds a structured, layered system prompt with clear priority hierarchy.
@@ -13,12 +13,13 @@ import type { TenantEscalation } from "@chattr/shared";
  */
 export function buildSystemPrompt(opts: {
   config: GuardrailsConfig;
+  language: ChatLanguage;
   operatorPrompt?: string;
   pageContext?: string;
   ragContext?: string;
   escalation?: TenantEscalation;
 }): string {
-  const { config, operatorPrompt, pageContext, ragContext, escalation } = opts;
+  const { config, language, operatorPrompt, pageContext, ragContext, escalation } = opts;
   const sections: string[] = [];
 
   // -- Layer 1: Core Identity (immutable) --
@@ -29,6 +30,8 @@ export function buildSystemPrompt(opts: {
   if (guardrailSection) {
     sections.push(guardrailSection);
   }
+
+  sections.push(buildLanguageInstruction(language));
 
   // -- Layer 3: Operator Policy --
   if (operatorPrompt) {
@@ -71,6 +74,14 @@ export function buildSystemPrompt(opts: {
   }
 
   return sections.join("\n\n");
+}
+
+function buildLanguageInstruction(language: ChatLanguage): string {
+  const instruction = language === "nl"
+    ? "Beantwoord de gebruiker in het Nederlands. Als de gebruiker later duidelijk van taal wisselt, volg dan de nieuwste taal van de gebruiker."
+    : "Answer the user in English. If the user clearly switches languages later, follow the user's most recent language.";
+
+  return `[RESPONSE LANGUAGE]\n${instruction}`;
 }
 
 function buildCoreIdentity(config: GuardrailsConfig): string {
