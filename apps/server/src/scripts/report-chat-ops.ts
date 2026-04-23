@@ -27,8 +27,19 @@ const feedbackLogSchema = z.object({
   reason: z.string().optional(),
 });
 
+const usageLogSchema = z.object({
+  timestamp: z.string(),
+  tenantId: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  promptTokens: z.number(),
+  completionTokens: z.number(),
+  totalTokens: z.number(),
+});
+
 type AnswerLog = z.infer<typeof answerLogSchema>;
 type FeedbackLog = z.infer<typeof feedbackLogSchema>;
+type UsageLog = z.infer<typeof usageLogSchema>;
 
 async function main() {
   const args = process.argv.slice(2);
@@ -38,6 +49,8 @@ async function main() {
   const answers = loadJsonl("./data/answers", answerLogSchema)
     .filter((entry) => !tenantFilter || entry.tenantId === tenantFilter);
   const feedback = loadJsonl("./data/feedback", feedbackLogSchema)
+    .filter((entry) => !tenantFilter || entry.tenantId === tenantFilter);
+  const usage = loadJsonl("./data/usage", usageLogSchema)
     .filter((entry) => !tenantFilter || entry.tenantId === tenantFilter);
 
   console.log("Chat Ops Report");
@@ -75,6 +88,10 @@ async function main() {
     feedback.filter((entry) => entry.sentiment === "down"),
     limit
   );
+
+  console.log("");
+
+  printUsageSection("Token Usage by Tenant / Model", usage);
 }
 
 function loadJsonl<T>(
@@ -196,6 +213,55 @@ function printIntentSection(
     [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit),
     (item) => `[${item.tenantId}] ${item.intentId} — ${item.count}`
   );
+}
+
+function printUsageSection(title: string, entries: UsageLog[]) {
+  console.log(title);
+
+  if (entries.length === 0) {
+    console.log("  (no data)");
+    return;
+  }
+
+  const totals = new Map<string, {
+    tenantId: string;
+    provider: string;
+    model: string;
+    requests: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  }>();
+
+  for (const entry of entries) {
+    const key = `${entry.tenantId}::${entry.provider}::${entry.model}`;
+    const current = totals.get(key);
+    if (current) {
+      current.requests++;
+      current.promptTokens += entry.promptTokens;
+      current.completionTokens += entry.completionTokens;
+      current.totalTokens += entry.totalTokens;
+    } else {
+      totals.set(key, {
+        tenantId: entry.tenantId,
+        provider: entry.provider,
+        model: entry.model,
+        requests: 1,
+        promptTokens: entry.promptTokens,
+        completionTokens: entry.completionTokens,
+        totalTokens: entry.totalTokens,
+      });
+    }
+  }
+
+  const ranked = [...totals.values()].sort((a, b) => b.totalTokens - a.totalTokens);
+
+  ranked.forEach((row, index) => {
+    console.log(
+      `  ${index + 1}. [${row.tenantId}] ${row.provider}/${row.model} — `
+        + `${row.requests} req, ${row.promptTokens} in + ${row.completionTokens} out = ${row.totalTokens} total`
+    );
+  });
 }
 
 function printRanked<T>(items: T[], render: (item: T) => string) {

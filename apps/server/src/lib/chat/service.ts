@@ -1,7 +1,8 @@
-import { createDataStreamResponse, streamText } from "ai";
+import { createDataStreamResponse, formatDataStreamPart, streamText } from "ai";
 import type { Context } from "hono";
 import { buildHandoffActions, chatRequestSchema, detectChatLanguage } from "@chattr/shared";
 import { buildLowConfidenceMessage, buildFollowUpSuggestions } from "../chat-experience";
+import { getClientIp } from "../client-ip";
 import { getEnv } from "../env";
 import {
   buildSystemPrompt,
@@ -26,9 +27,8 @@ export async function handleChatRequest(c: Context) {
   const tenantId = c.get("tenantId");
   const tenant = c.get("tenant");
   const requestId = c.req.header("x-request-id") || crypto.randomUUID();
-  const clientKey = c.req.header("x-forwarded-for")
-    || c.req.header("x-real-ip")
-    || "unknown";
+  const clientIp = getClientIp(c);
+  const clientKey = `${tenantId}:${clientIp}`;
 
   c.header("X-Request-Id", requestId);
 
@@ -109,6 +109,9 @@ export async function handleChatRequest(c: Context) {
     escalation: tenant.escalation,
   });
 
+  const provider = getEnv("CHATTR_PROVIDER") || "openai";
+  const modelId = getEnv("CHATTR_MODEL") || "gpt-4o";
+
   const result = streamText({
     model: getModel(),
     system: systemPrompt,
@@ -117,6 +120,18 @@ export async function handleChatRequest(c: Context) {
       content: message.content,
     })),
     maxTokens: config.outputGuardrails.maxResponseTokens ?? 2048,
+    onFinish: ({ usage, finishReason }) => {
+      recordUsage({
+        requestId,
+        tenantId,
+        provider,
+        model: modelId,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        totalTokens: usage.totalTokens,
+        finishReason,
+      });
+    },
   });
 
   return buildStreamResponse({
@@ -223,9 +238,11 @@ function buildStreamResponse(opts: {
         dataStream.write(`h:${JSON.stringify(source)}\n`);
       }
 
-      opts.result.mergeIntoDataStream(dataStream);
+      let generatedText = "";
+      for await (const delta of opts.result.textStream) {
+        generatedText += delta;
+      }
 
-      const generatedText = await opts.result.text;
       const outputResult = runOutputGuardrails({
         generatedText,
         systemPrompt: opts.systemPrompt,
@@ -234,22 +251,19 @@ function buildStreamResponse(opts: {
       });
 
       if (!outputResult.allowed) {
+        const blockedMessage = outputResult.cannedResponse
+          || (opts.language === "nl"
+            ? "Sorry, er ging iets mis. Waarmee kan ik u verder helpen?"
+            : "I'm sorry, something went wrong. How else can I help you?");
+
+        dataStream.write(formatDataStreamPart("text", blockedMessage));
+
         logRuntimeEvent("warn", "chat_output_blocked", {
           requestId: opts.requestId,
           tenantId: opts.tenantId,
           intentId: opts.intent?.id,
           reason: outputResult.reason,
           ...createLoggedTextField("answer", generatedText),
-        });
-
-        const blockedMessage = outputResult.cannedResponse
-          || (opts.language === "nl"
-            ? "Sorry, er ging iets mis. Waarmee kan ik u verder helpen?"
-            : "I'm sorry, something went wrong. How else can I help you?");
-
-        dataStream.writeData({
-          type: "retracted",
-          message: blockedMessage,
         });
 
         appendAnswerLog({
@@ -265,6 +279,7 @@ function buildStreamResponse(opts: {
         });
       } else {
         const finalText = outputResult.redactedText || generatedText;
+        dataStream.write(formatDataStreamPart("text", finalText));
 
         appendAnswerLog({
           tenantId: opts.tenantId,
@@ -351,4 +366,22 @@ function appendAnswerLog(entry: {
     timestamp: new Date().toISOString(),
     ...entry,
   });
+}
+
+function recordUsage(entry: {
+  requestId: string;
+  tenantId: string;
+  provider: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  finishReason: string;
+}) {
+  appendJsonlLog("./data/usage", `${entry.tenantId}.jsonl`, {
+    timestamp: new Date().toISOString(),
+    ...entry,
+  });
+
+  logRuntimeEvent("info", "chat_usage_recorded", entry);
 }

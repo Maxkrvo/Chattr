@@ -72,28 +72,30 @@ export function scoreResult(
   distance: number,
   intent?: DetectedChatIntent | null
 ): number {
-  const tokens = tokenize(query);
-  const haystacks = [
-    title?.toLowerCase() || "",
-    source?.toLowerCase() || "",
-    content.toLowerCase(),
-  ];
+  const queryTokens = tokenize(query);
+  const queryTokenSet = new Set(queryTokens);
+  const titleTokens = new Set(tokenize(title || ""));
+  const sourceTokens = new Set(tokenize(source || ""));
+  const contentTokens = new Set(tokenize(content));
 
   let keywordScore = 0;
-  for (const token of tokens) {
-    if (haystacks[0].includes(token)) keywordScore += WEIGHTS.titleMatch;
-    if (haystacks[1].includes(token)) keywordScore += WEIGHTS.sourceMatch;
-    if (haystacks[2].includes(token)) keywordScore += WEIGHTS.contentMatch;
+  for (const token of queryTokenSet) {
+    if (titleTokens.has(token)) keywordScore += WEIGHTS.titleMatch;
+    if (sourceTokens.has(token)) keywordScore += WEIGHTS.sourceMatch;
+    if (contentTokens.has(token)) keywordScore += WEIGHTS.contentMatch;
   }
 
   const path = getPathname(source);
-  if (path === "/" && tokens.length > 1) {
+  if (path === "/" && queryTokens.length > 1) {
     keywordScore += WEIGHTS.homepagePenalty;
   }
 
+  // URL path segments use substring matching on purpose: segments are often
+  // inflected or concatenated (e.g. "contacteer", "returnpolicy") and query
+  // tokens should still boost them. This is narrow enough not to mis-rank.
   if (path !== "/" && path) {
-    const pathSegments = path.split("/").filter(Boolean);
-    for (const token of tokens) {
+    const pathSegments = path.split("/").filter(Boolean).map((s) => s.toLowerCase());
+    for (const token of queryTokenSet) {
       if (pathSegments.some((segment) => segment.includes(token))) {
         keywordScore += WEIGHTS.pathSegmentMatch;
       }
@@ -194,7 +196,7 @@ function scoreContactIntent(
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .split(/\s+/)
     .filter((token) => token.length >= 3);
 }
