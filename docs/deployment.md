@@ -6,8 +6,8 @@ Set these in `apps/server/.env` for production and `apps/server/.env.local` for 
 
 - `OPENAI_API_KEY` Required for the OpenAI provider and default embeddings.
 - `ANTHROPIC_API_KEY` Required for the Anthropic provider.
-- `CHATTR_PROVIDER` `openai`, `anthropic`, or `azure-openai`. Defaults to `openai`.
-- `CHATTR_MODEL` Chat model or deployment name. Defaults to `gpt-4o`.
+- `CHATTR_PROVIDER` `openai`, `anthropic`, `azure-openai`, or `ollama`. Defaults to `openai`.
+- `CHATTR_MODEL` Chat model or deployment name. Defaults to the provider's default (e.g. `gpt-4o` for OpenAI, `llama3.2` for Ollama).
 - `CHATTR_ADMIN_KEY` Bearer token for `POST /api/ingest`. Strongly recommended in production.
 - `CHATTR_SYSTEM_PROMPT` Optional global operator instructions.
 - `CHATTR_DB_PATH` Default SQLite database path. Defaults to `./data/chattr.db`.
@@ -21,6 +21,9 @@ Set these in `apps/server/.env` for production and `apps/server/.env.local` for 
 - `AZURE_OPENAI_RESOURCE_NAME` Azure OpenAI resource name.
 - `AZURE_OPENAI_CHAT_DEPLOYMENT` Azure chat deployment override.
 - `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` Azure embedding deployment override.
+- `OLLAMA_BASE_URL` OpenAI-compatible base URL for `CHATTR_PROVIDER=ollama`. Defaults to `http://localhost:11434/v1`. Works with any compatible server (LM Studio, llama.cpp, vLLM).
+- `OLLAMA_EMBEDDING_MODEL` Embedding model name. Defaults to `nomic-embed-text`.
+- `OLLAMA_EMBEDDING_DIMENSIONS` Vector size for the embedding model. Must match the model: `768` for `nomic-embed-text`, `1024` for `mxbai-embed-large`. Switching models requires re-ingesting (clear `./data` first).
 
 ## Docker
 

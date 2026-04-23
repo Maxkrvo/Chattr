@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "turbo dev",
     "start": "pnpm --filter @chattr/server start",
+    "onboard": "pnpm --filter @chattr/server run onboard",
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",

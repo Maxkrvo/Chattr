@@ -6,6 +6,7 @@
     "build": "tsup && cp ../../packages/widget/dist/index.global.js public/widget.js 2>/dev/null || true",
     "dev": "tsx watch --env-file=.env.local src/index.ts",
     "start": "node dist/index.js",
+    "onboard": "tsx src/scripts/setup.ts",
     "ingest": "tsx src/scripts/ingest.ts",
     "ingest:local": "tsx --env-file=.env.local src/scripts/ingest.ts",
     "scrape-ingest": "tsx src/scripts/scrape-ingest.ts",

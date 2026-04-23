@@ -30,18 +30,14 @@ Open-source, self-hosted AI chatbot widget for any website. Drop in one `<script
 git clone https://github.com/Maxkrvo/Chattr.git
 cd Chattr
 pnpm install
-cp apps/server/.env.example apps/server/.env
+pnpm onboard
 ```
 
-Edit `apps/server/.env` with at least one provider:
+`pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and patches `apps/server/tenants.json`. Re-run any time to update.
 
-```dotenv
-OPENAI_API_KEY=sk-...
-CHATTR_PROVIDER=openai
-CHATTR_MODEL=gpt-4o
-```
+Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env` and edit `apps/server/tenants.json` by hand.
 
-Build and run:
+Then build and run:
 
 ```bash
 pnpm build
@@ -49,6 +45,13 @@ pnpm start
 ```
 
 Open `http://localhost:3000/demo.html` to test the widget locally.
+
+### Providers
+
+- `openai` (default)
+- `anthropic` (uses OpenAI for embeddings)
+- `azure-openai`
+- `ollama` for any OpenAI-compatible local server (Ollama, LM Studio, llama.cpp, vLLM)
 
 ## Widget Embed
 

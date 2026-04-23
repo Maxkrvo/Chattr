@@ -2,13 +2,13 @@ import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
 import { dirname } from "node:path";
 import { mkdirSync } from "fs";
-import { EMBEDDING_DIMENSIONS } from "../providers";
+import { getEmbeddingDimensions } from "../providers";
 import { getEnv } from "../env";
 import { resolveFromServerRoot } from "../paths";
 
 const dbPool = new Map<string, Database.Database>();
 
-function initSchema(database: Database.Database) {
+function initSchema(database: Database.Database, dimensions: number) {
   database.prepare(`
     CREATE TABLE IF NOT EXISTS documents (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -21,7 +21,7 @@ function initSchema(database: Database.Database) {
   database.prepare(`
     CREATE VIRTUAL TABLE IF NOT EXISTS document_embeddings USING vec0(
       document_id INTEGER,
-      embedding float[${EMBEDDING_DIMENSIONS}]
+      embedding float[${dimensions}]
     )
   `).run();
 }
@@ -29,17 +29,21 @@ function initSchema(database: Database.Database) {
 export function getDb(dbPath?: string): Database.Database {
   const effectivePath = dbPath || getEnv("CHATTR_DB_PATH") || "./data/chattr.db";
   const resolved = resolveFromServerRoot(effectivePath);
+  const dimensions = getEmbeddingDimensions();
+  // Key the pool by (path, dimensions) so swapping providers does not
+  // attach to a vec0 table created with a different embedding size.
+  const key = `${resolved}::${dimensions}`;
 
-  const cached = dbPool.get(resolved);
+  const cached = dbPool.get(key);
   if (cached) return cached;
 
   mkdirSync(dirname(resolved), { recursive: true });
 
   const db = new Database(resolved);
   sqliteVec.load(db);
-  initSchema(db);
+  initSchema(db, dimensions);
 
-  dbPool.set(resolved, db);
+  dbPool.set(key, db);
   return db;
 }
 
@@ -49,9 +53,12 @@ export function insertDocument(
   metadata: Record<string, string> = {},
   dbPath?: string
 ): number {
-  if (embedding.length !== EMBEDDING_DIMENSIONS) {
+  const expected = getEmbeddingDimensions();
+  if (embedding.length !== expected) {
     throw new Error(
-      `[Chattr] Invalid embedding size: expected ${EMBEDDING_DIMENSIONS}, got ${embedding.length}`
+      `[Chattr] Invalid embedding size: expected ${expected}, got ${embedding.length}. ` +
+        `If you switched providers, the existing database was built for a different embedding model. ` +
+        `Either re-ingest from scratch (clear ./data) or restore the previous CHATTR_PROVIDER.`
     );
   }
 
