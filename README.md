@@ -74,6 +74,27 @@ Open `http://localhost:3000/demo.html` to test the widget locally.
 | `azure-openai` | yes | yes | Set resource name and deployment names. |
 | `ollama` | yes | yes | Any OpenAI-compatible local server. |
 
+### Run Chattr with zero API keys
+
+Chattr runs fully local against [Ollama](https://ollama.com) (or LM Studio, llama.cpp, vLLM). No keys, no bills, no data leaves your machine.
+
+```bash
+# 1. Install Ollama, then pull a chat and an embedding model:
+ollama pull llama3.2
+ollama pull nomic-embed-text
+
+# 2. Install Chattr and pick `ollama` when onboard asks for a provider:
+pnpm install
+pnpm onboard
+
+# 3. Build and run:
+pnpm build && pnpm start
+```
+
+Open `http://localhost:3000/demo.html`. The bundled demo content is already embedded against your local Ollama so the bot answers immediately.
+
+Switching embedding models later requires re-ingesting. Clear `./data/` first, then update `OLLAMA_EMBEDDING_MODEL` and `OLLAMA_EMBEDDING_DIMENSIONS` (see the [deployment guide](docs/deployment.md)).
+
 ## Widget Embed
 
 Add Chattr to any HTML page:
