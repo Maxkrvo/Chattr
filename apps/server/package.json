@@ -27,7 +27,7 @@
     "better-sqlite3": "^11",
     "cheerio": "^1.2.0",
     "hono": "^4",
-    "sqlite-vec": "^0.1.7",
+    "sqlite-vec": "^0.1.9",
     "zod": "^3"
   },
   "devDependencies": {
