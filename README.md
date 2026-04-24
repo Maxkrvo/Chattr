@@ -17,7 +17,9 @@
   <img src="https://img.shields.io/badge/typescript-5-blue" alt="TypeScript">
 </p>
 
-<!-- Add a screenshot or GIF of the widget here: docs/assets/widget.png -->
+<p align="center">
+  <img src="docs/assets/showcase.png" alt="Chattr widget: welcome view with starter questions, a streamed answer with source links, and a next-step panel with contact actions and feedback thumbs" width="820">
+</p>
 
 ## Why Chattr
 
