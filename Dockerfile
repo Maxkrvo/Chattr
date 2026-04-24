@@ -21,14 +21,16 @@ WORKDIR /app
 
 COPY --from=base /app/apps/server/dist ./dist
 COPY --from=base /app/apps/server/public ./public
+COPY --from=base /app/apps/server/data/seed ./data/seed
+COPY --from=base /app/apps/server/scripts/docker-entrypoint.sh /usr/local/bin/chattr-entrypoint
 COPY --from=base /app/apps/server/node_modules ./node_modules
 COPY --from=base /app/node_modules/.pnpm ./node_modules/.pnpm
 
-RUN mkdir -p data
+RUN chmod +x /usr/local/bin/chattr-entrypoint
 
 ENV NODE_ENV=production
 ENV PORT=3000
 
 EXPOSE 3000
 
-CMD ["node", "dist/index.js"]
+ENTRYPOINT ["/usr/local/bin/chattr-entrypoint"]

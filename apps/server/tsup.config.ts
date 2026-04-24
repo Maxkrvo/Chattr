@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: ["src/index.ts", "src/scripts/seed-demo.ts"],
   format: ["cjs"],
   target: "node20",
   outDir: "dist",

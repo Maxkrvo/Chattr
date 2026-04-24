@@ -129,20 +129,22 @@ pnpm --filter @chattr/server scrape-ingest --tenant default --dry-run
 
 ## Deployment
 
-Full environment, Docker, and VPS instructions live in [docs/deployment.md](docs/deployment.md).
+Chattr is self-hosted. The fastest path is Docker; Ubuntu VPS and reverse-proxy instructions live in [docs/deployment.md](docs/deployment.md).
 
-Quick Docker example:
+### Docker
+
+The image auto-seeds bundled demo content on first boot when a supported API key is present, so a fresh container responds to questions immediately.
 
 ```bash
 docker build -t chattr .
 
 docker run -p 3000:3000 \
   -e OPENAI_API_KEY=sk-... \
-  -e CHATTR_PROVIDER=openai \
-  -e CHATTR_MODEL=gpt-4o \
   -v chattr-data:/app/data \
   chattr
 ```
+
+Open `http://localhost:3000/demo.html` to chat with the bot. Set `CHATTR_AUTOSEED=0` to skip the first-boot seed if you're restoring a database into the `chattr-data` volume.
 
 ## Development
 

@@ -106,7 +106,7 @@ async function main() {
   const primaryColor = await ask("Brand accent color (CSS hex)", existingDefault?.widget?.theme?.primaryColor || "#0f766e");
   const widgetTitle = await ask("Widget header title", existingDefault?.widget?.theme?.title || `${name} Assistant`);
   const widgetSubtitle = await ask("Widget header subtitle", existingDefault?.widget?.theme?.subtitle || "Ask anything about our site");
-  const welcome = await ask("Welcome message", existingDefault?.welcomeMessage || `Hi! I'm the ${name} assistant. How can I help?`);
+  const welcome = await ask("Welcome message", existingDefault?.widget?.welcomeMessage || `Hi! I'm the ${name} assistant. How can I help?`);
   const scrapeUrl = await ask("Site URL to scrape for content (must be a full URL)", existingDefault?.scrapeUrl || "https://example.com");
   const supportEmail = await ask("Support email (optional)", existingDefault?.escalation?.email || "");
   const supportUrl = await ask("Support / contact page URL (optional)", existingDefault?.escalation?.url || "");
