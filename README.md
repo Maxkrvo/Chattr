@@ -124,6 +124,7 @@ pnpm --filter @chattr/server scrape-ingest --tenant default --dry-run
 ## Docs
 
 - [Architecture and API](docs/architecture.md)
+- [Multi-tenant guide](docs/multi-tenant.md)
 - [Deployment guide](docs/deployment.md)
 - [Language support](docs/language.md)
 

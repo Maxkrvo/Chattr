@@ -26,6 +26,8 @@ It defines the default tenant ID and every tenant's:
 
 If the client does not send `X-Chattr-Tenant`, Chattr falls back to `defaultTenantId`, then the `default` tenant, then the first tenant in the config.
 
+For a step-by-step walkthrough on running many branded bots off a single deployment, see the [multi-tenant guide](multi-tenant.md).
+
 ## Guardrails
 
 Guardrails now live inline in the canonical instance config, under each tenant's `guardrails` field.
