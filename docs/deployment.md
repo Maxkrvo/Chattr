@@ -9,10 +9,7 @@ Set these in `apps/server/.env` for production and `apps/server/.env.local` for 
 - `CHATTR_PROVIDER` `openai`, `anthropic`, `azure-openai`, or `ollama`. Defaults to `openai`.
 - `CHATTR_MODEL` Chat model or deployment name. Defaults to the provider's default (e.g. `gpt-4o` for OpenAI, `llama3.2` for Ollama).
 - `CHATTR_ADMIN_KEY` Bearer token for `POST /api/ingest`. Strongly recommended in production.
-- `CHATTR_SYSTEM_PROMPT` Optional global operator instructions.
-- `CHATTR_DB_PATH` Default SQLite database path. Defaults to `./data/chattr.db`.
-- `CHATTR_GUARDRAILS_PATH` Optional guardrails config path. Defaults to `./chattr.guardrails.json`.
-- `CHATTR_GUARDRAILS` Optional inline guardrails JSON string.
+- `CHATTR_DB_PATH` Default SQLite database path. Defaults to `./data/chattr.db`. Per-tenant paths live in the instance config.
 - `CHATTR_RUNTIME_LOGS` Enable runtime event logs. Defaults to on in production.
 - `CHATTR_LOG_CONTENT` Include message content in logs. Defaults to off.
 - `CHATTR_LOG_MAX_CHARS` Max characters to store when content logging is enabled. Defaults to `4000`.

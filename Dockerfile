@@ -21,8 +21,6 @@ WORKDIR /app
 
 COPY --from=base /app/apps/server/dist ./dist
 COPY --from=base /app/apps/server/public ./public
-COPY --from=base /app/apps/server/tenants.json ./tenants.json
-COPY --from=base /app/apps/server/chattr.guardrails.json ./chattr.guardrails.json
 COPY --from=base /app/apps/server/node_modules ./node_modules
 COPY --from=base /app/node_modules/.pnpm ./node_modules/.pnpm
 

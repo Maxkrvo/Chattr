@@ -5,6 +5,7 @@ dist
 .env
 .env.local
 *.db
-apps/server/data/
+apps/server/data/*
+!apps/server/data/.gitkeep
 apps/server/public/widget.js
 .DS_Store

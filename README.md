@@ -1,30 +1,47 @@
 <p align="center">
-  <img src="apps/server/public/Chattr.png" alt="Chattr" width="220">
+  <img src="apps/server/public/Chattr.png" alt="Chattr" width="180">
 </p>
 
-# Chattr
+<h1 align="center">Chattr</h1>
 
-Open-source, self-hosted AI chatbot widget for any website. Drop in one `<script>` tag, connect your content, and ship a branded assistant with RAG, guardrails, and multi-tenant support.
+<p align="center">
+  Open-source, self-hosted AI chatbot widget for any website.<br>
+  Drop in one <code>&lt;script&gt;</code> tag, connect your content, ship a branded assistant with RAG, guardrails, and multi-tenant support.
+</p>
 
-- OpenAI, Anthropic, and Azure OpenAI support
-- Website scraping and manual document ingest
-- Themeable embeddable widget with Shadow DOM isolation
-- Guardrails, fallback flows, and feedback logging
+<p align="center">
+  <a href="https://github.com/Maxkrvo/Chattr/actions/workflows/ci.yml"><img src="https://github.com/Maxkrvo/Chattr/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Maxkrvo/Chattr" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/node-%3E=20-brightgreen" alt="Node 20+">
+  <img src="https://img.shields.io/badge/pnpm-9-orange" alt="pnpm 9">
+  <img src="https://img.shields.io/badge/typescript-5-blue" alt="TypeScript">
+</p>
+
+<!-- Add a screenshot or GIF of the widget here: docs/assets/widget.png -->
+
+## Why Chattr
+
+- **One script tag** embeds a themeable widget on any site, isolated with Shadow DOM.
+- **Bring your own model.** OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible local server (Ollama, LM Studio, llama.cpp, vLLM).
+- **RAG out of the box** with sitemap scraping, manual ingest, and SQLite + `sqlite-vec` (no Postgres, no vector DB service).
+- **Guardrails built in.** Prompt-injection detection, topic allow/deny lists, output filtering, per-tenant rate limits.
+- **Multi-tenant** from day one. Run many branded bots off one deployment.
+- **Self-hosted and MIT licensed.** Your content, your data, your infrastructure.
+
+Built with [Hono](https://hono.dev), [Vercel AI SDK](https://sdk.vercel.ai), [sqlite-vec](https://github.com/asg017/sqlite-vec), and [Turborepo](https://turbo.build).
 
 ## Quick Links
 
 - [Quick Start](#quick-start)
 - [Widget Embed](#widget-embed)
 - [Scraping](#scraping)
-- [Deployment](#deployment)
 - [Docs](#docs)
-
-## Prerequisites
-
-- Node.js 20+
-- pnpm 9+ (`corepack enable pnpm`)
+- [Deployment](#deployment)
+- [Contributing](CONTRIBUTING.md)
 
 ## Quick Start
+
+Requirements: Node.js 20+, pnpm 9+ (`corepack enable pnpm`).
 
 ```bash
 git clone https://github.com/Maxkrvo/Chattr.git
@@ -35,7 +52,7 @@ pnpm onboard
 
 `pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and rewrites `apps/server/src/instance/default/chattr.config.ts`, then offers to seed bundled demo content so the bot answers questions out of the box. Re-run any time to update.
 
-Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env`, edit `apps/server/src/instance/default/chattr.config.ts`, then run `pnpm seed-demo` to load the bundled FAQ content (or `pnpm --filter @chattr/server scrape-ingest --tenant default` to scrape your own site).
+Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env`, edit `apps/server/src/instance/default/chattr.config.ts`, then run `pnpm seed-demo` to load bundled FAQ content (or `pnpm --filter @chattr/server scrape-ingest --tenant default` to scrape your own site).
 
 Then build and run:
 
@@ -48,10 +65,12 @@ Open `http://localhost:3000/demo.html` to test the widget locally.
 
 ### Providers
 
-- `openai` (default)
-- `anthropic` (uses OpenAI for embeddings)
-- `azure-openai`
-- `ollama` for any OpenAI-compatible local server (Ollama, LM Studio, llama.cpp, vLLM)
+| Provider | Chat | Embeddings | Notes |
+| -------- | :--: | :--------: | ----- |
+| `openai` (default) | yes | yes | Works out of the box. |
+| `anthropic` | yes | via OpenAI | Claude for chat, OpenAI for embeddings. |
+| `azure-openai` | yes | yes | Set resource name and deployment names. |
+| `ollama` | yes | yes | Any OpenAI-compatible local server. |
 
 ## Widget Embed
 
@@ -67,15 +86,17 @@ Add Chattr to any HTML page:
 
 Useful attributes:
 
-- `data-server` required server URL
-- `data-tenant` optional tenant ID
-- `data-theme-primary` accent color override
-- `data-theme-title` header title override
-- `data-theme-subtitle` subtitle override
-- `data-theme-avatar` avatar image URL override
-- `data-language` force `en` or `nl`
+| Attribute | Purpose |
+| --------- | ------- |
+| `data-server` | Required. Chattr server URL. |
+| `data-tenant` | Optional tenant ID (defaults to the server's default tenant). |
+| `data-theme-primary` | Accent color override. |
+| `data-theme-title` | Header title override. |
+| `data-theme-subtitle` | Subtitle override. |
+| `data-theme-avatar` | Avatar image URL override. |
+| `data-language` | Force `en` or `nl`. |
 
-If you want the widget to use tenant defaults such as avatar, starter questions, and escalation links, keep `data-tenant` aligned with the tenant keys in `apps/server/src/instance/default/chattr.config.ts`.
+If you want the widget to use tenant defaults (avatar, starter questions, escalation links), keep `data-tenant` aligned with the tenant keys in `apps/server/src/instance/default/chattr.config.ts`.
 
 ## Scraping
 
@@ -100,9 +121,15 @@ Preview scraped pages without writing to the vector store:
 pnpm --filter @chattr/server scrape-ingest --tenant default --dry-run
 ```
 
+## Docs
+
+- [Architecture and API](docs/architecture.md)
+- [Deployment guide](docs/deployment.md)
+- [Language support](docs/language.md)
+
 ## Deployment
 
-For full environment, Docker, and VPS instructions, see [docs/deployment.md](docs/deployment.md).
+Full environment, Docker, and VPS instructions live in [docs/deployment.md](docs/deployment.md).
 
 Quick Docker example:
 
@@ -117,12 +144,6 @@ docker run -p 3000:3000 \
   chattr
 ```
 
-## Docs
-
-- [Language support](docs/language.md)
-- [Deployment guide](docs/deployment.md)
-- [Architecture and API](docs/architecture.md)
-
 ## Development
 
 ```bash
@@ -136,6 +157,10 @@ Useful scripts:
 - `pnpm typecheck`
 - `pnpm --filter @chattr/server check-retrieval -- --tenant default --query "How do I contact support?" --expect contact`
 - `pnpm --filter @chattr/server report-chat-ops`
+
+## Contributing
+
+Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and PR guidelines.
 
 ## License
 
