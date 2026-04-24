@@ -164,6 +164,10 @@ Useful scripts:
 
 Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and PR guidelines.
 
+## Security
+
+Security issues are handled privately via GitHub Security Advisories. See [SECURITY.md](SECURITY.md) for reporting details and scope.
+
 ## License
 
 [MIT](LICENSE)
