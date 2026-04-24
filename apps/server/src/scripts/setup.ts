@@ -1,11 +1,18 @@
 /**
  * Interactive first-run setup. Walks the operator through choosing a provider,
  * setting an API key, and personalizing the default tenant. Writes .env and
- * patches tenants.json. Safe to re-run — existing values are offered as defaults.
+ * rewrites the canonical instance config. Safe to re-run — existing values are
+ * offered as defaults.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import defaultInstanceConfig from "../instance/default/chattr.config";
+import {
+  instanceConfigSchema,
+  type ChattrInstanceConfig,
+  type InstanceTenantConfig,
+} from "../instance/config";
 import { resolveServerPath } from "../lib/paths";
 
 interface ProviderChoice {
@@ -24,7 +31,7 @@ const PROVIDERS: ProviderChoice[] = [
 ];
 
 const ENV_PATH = resolveServerPath(".env");
-const TENANTS_PATH = resolveServerPath("tenants.json");
+const INSTANCE_CONFIG_PATH = resolveServerPath("src", "instance", "default", "chattr.config.ts");
 
 async function main() {
   const rl = createInterface({ input, output });
@@ -37,8 +44,9 @@ async function main() {
   console.log("Press Enter to accept the value in [brackets]. Re-run any time.\n");
 
   const existingEnv = readEnv(ENV_PATH);
-  const existingTenants = readJson(TENANTS_PATH) as Record<string, any> | null;
-  const existingDefault = existingTenants?.default ?? null;
+  const existingInstance = instanceConfigSchema.parse(defaultInstanceConfig);
+  const existingDefaultTenantId = getDefaultTenantId(existingInstance);
+  const existingDefault = existingInstance.tenants[existingDefaultTenantId] ?? null;
 
   // ── Provider ──
   console.log("Which model provider?");
@@ -107,21 +115,13 @@ async function main() {
   if (supportEmail) escalation.email = supportEmail;
   if (supportUrl) escalation.url = supportUrl;
 
-  const tenants = existingTenants ?? {};
-  tenants.default = {
+  const defaultTenant: InstanceTenantConfig = {
     name,
-    guardrailsPath: existingDefault?.guardrailsPath || "./chattr.guardrails.json",
     dbPath: existingDefault?.dbPath || "./data/default.db",
     scrapeUrl,
     systemPrompt:
       existingDefault?.systemPrompt
       || `You are a helpful assistant for ${name}. Answer questions visitors have about the site, products, and support. If you don't know an answer from the knowledge base, say so clearly and offer the listed contact options.`,
-    welcomeMessage: welcome,
-    starterQuestions: existingDefault?.starterQuestions ?? [
-      "How do I contact support?",
-      `What does ${name} do?`,
-      "What products or services do you offer?",
-    ],
     widget: {
       theme: {
         primaryColor,
@@ -130,18 +130,35 @@ async function main() {
         avatarUrl: existingDefault?.widget?.theme?.avatarUrl || "/Chattr.png",
       },
       bubbleMessage: existingDefault?.widget?.bubbleMessage || "Ask a question",
+      bubbleDelay: existingDefault?.widget?.bubbleDelay,
+      welcomeMessage: welcome,
+      starterQuestions: existingDefault?.widget?.starterQuestions ?? [
+        "How do I contact support?",
+        `What does ${name} do?`,
+        "What products or services do you offer?",
+      ],
     },
     ...(Object.keys(escalation).length > 0 ? { escalation } : {}),
     ...(existingDefault?.allowedOrigins ? { allowedOrigins: existingDefault.allowedOrigins } : {}),
+    ...(existingDefault?.guardrails ? { guardrails: existingDefault.guardrails } : {}),
+  };
+
+  const nextInstanceConfig: ChattrInstanceConfig = {
+    ...existingInstance,
+    defaultTenantId: existingDefaultTenantId,
+    tenants: {
+      ...existingInstance.tenants,
+      [existingDefaultTenantId]: defaultTenant,
+    },
   };
 
   // ── Write everything ──
   writeEnv(ENV_PATH, env);
-  writeFileSync(TENANTS_PATH, JSON.stringify(tenants, null, 2) + "\n");
+  writeFileSync(INSTANCE_CONFIG_PATH, renderInstanceConfig(nextInstanceConfig));
 
   console.log("\nWrote:");
   console.log(`  ${ENV_PATH}`);
-  console.log(`  ${TENANTS_PATH}`);
+  console.log(`  ${INSTANCE_CONFIG_PATH}`);
 
   // ── Initial content ──
   console.log("\nLoad some content so the bot has something to answer with?");
@@ -217,18 +234,37 @@ function needsQuoting(value: string): boolean {
   return /[\s"'#]/.test(value);
 }
 
-function readJson(path: string): unknown | null {
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, "utf-8"));
-  } catch {
-    return null;
-  }
-}
-
 function maskKey(value: string): string {
   if (value.length <= 8) return "****";
   return `${value.slice(0, 4)}…${value.slice(-4)}`;
+}
+
+function getDefaultTenantId(config: ChattrInstanceConfig): string {
+  if (config.defaultTenantId && config.tenants[config.defaultTenantId]) {
+    return config.defaultTenantId;
+  }
+
+  if (config.tenants.default) {
+    return "default";
+  }
+
+  const firstTenantId = Object.keys(config.tenants)[0];
+  if (!firstTenantId) {
+    throw new Error("At least one tenant must exist in the instance config.");
+  }
+
+  return firstTenantId;
+}
+
+function renderInstanceConfig(config: ChattrInstanceConfig): string {
+  return [
+    "import { defineInstanceConfig } from \"../config\";",
+    "",
+    "export default defineInstanceConfig(",
+    `${JSON.stringify(config, null, 2)}`,
+    ");",
+    "",
+  ].join("\n");
 }
 
 function generateAdminKey(): string {

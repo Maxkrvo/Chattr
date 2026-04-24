@@ -1,28 +1,62 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import {
   buildTenantWidgetDefaults,
-  tenantRegistrySchema,
   type TenantBootstrap,
-  type TenantConfig,
-  type TenantRegistry,
+  type TenantEscalation,
+  type TenantWidgetDefaults,
 } from "@chattr/shared";
 import { logRuntimeEvent } from "./logging";
-import { resolveServerPath } from "./paths";
+import type { PartialGuardrailsConfig } from "./guardrails";
+import defaultInstanceConfig from "../instance/default/chattr.config";
+import {
+  instanceConfigSchema,
+  type ChattrInstanceConfig,
+  type InstanceTenantConfig,
+} from "../instance/config";
 
+export interface TenantConfig {
+  name: string;
+  dbPath: string;
+  scrapeUrl: string;
+  systemPrompt?: string;
+  escalation?: TenantEscalation;
+  welcomeMessage?: string;
+  starterQuestions?: string[];
+  widget?: TenantWidgetDefaults;
+  allowedOrigins?: string[];
+  guardrails?: PartialGuardrailsConfig;
+}
+
+export type TenantRegistry = Record<string, TenantConfig>;
+
+let cachedInstanceConfig: ChattrInstanceConfig | null = null;
 let cachedRegistry: TenantRegistry | null = null;
+
+export function loadInstanceConfig(): ChattrInstanceConfig {
+  if (cachedInstanceConfig) return cachedInstanceConfig;
+
+  const parsed = instanceConfigSchema.safeParse(defaultInstanceConfig);
+  if (!parsed.success) {
+    throw new Error(`Invalid Chattr instance config: ${parsed.error.message}`);
+  }
+
+  cachedInstanceConfig = parsed.data;
+
+  logRuntimeEvent("info", "instance_config_loaded", {
+    defaultTenantId: cachedInstanceConfig.defaultTenantId ?? null,
+    tenantCount: Object.keys(cachedInstanceConfig.tenants).length,
+    tenants: Object.keys(cachedInstanceConfig.tenants),
+  });
+
+  return cachedInstanceConfig;
+}
 
 export function loadTenantRegistry(): TenantRegistry {
   if (cachedRegistry) return cachedRegistry;
 
-  const registryPath = resolveServerPath("tenants.json");
-  const raw = readFileSync(registryPath, "utf-8");
-  const parsed = tenantRegistrySchema.safeParse(JSON.parse(raw));
-  if (!parsed.success) {
-    throw new Error(`Invalid tenant registry at ${registryPath}: ${parsed.error.message}`);
-  }
-
-  cachedRegistry = parsed.data;
+  const instanceConfig = loadInstanceConfig();
+  cachedRegistry = Object.fromEntries(
+    Object.entries(instanceConfig.tenants).map(([tenantId, tenant]) => [tenantId, buildTenantConfig(tenant)])
+  );
 
   logRuntimeEvent("info", "tenant_registry_loaded", {
     tenantCount: Object.keys(cachedRegistry).length,
@@ -43,7 +77,13 @@ export function getAllTenants(): [string, TenantConfig][] {
 }
 
 export function getDefaultTenant(): [string, TenantConfig] | null {
+  const instanceConfig = loadInstanceConfig();
   const registry = loadTenantRegistry();
+
+  if (instanceConfig.defaultTenantId && registry[instanceConfig.defaultTenantId]) {
+    return [instanceConfig.defaultTenantId, registry[instanceConfig.defaultTenantId]];
+  }
+
   if (registry.default) {
     return ["default", registry.default];
   }
@@ -71,4 +111,19 @@ export function getAllAllowedOrigins(): string[] {
   return [...origins];
 }
 
-export type { TenantBootstrap, TenantConfig } from "@chattr/shared";
+function buildTenantConfig(tenant: InstanceTenantConfig): TenantConfig {
+  return {
+    name: tenant.name,
+    dbPath: tenant.dbPath,
+    scrapeUrl: tenant.scrapeUrl,
+    systemPrompt: tenant.systemPrompt,
+    escalation: tenant.escalation,
+    welcomeMessage: tenant.widget?.welcomeMessage,
+    starterQuestions: tenant.widget?.starterQuestions,
+    widget: tenant.widget,
+    allowedOrigins: tenant.allowedOrigins,
+    guardrails: tenant.guardrails,
+  };
+}
+
+export type { TenantBootstrap, ChattrInstanceConfig, InstanceTenantConfig };

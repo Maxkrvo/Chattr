@@ -24,7 +24,7 @@ healthRoute.get("/", (c) => {
     // DB not initialized yet
   }
 
-  const config = loadGuardrailsConfig(tenant?.guardrailsPath);
+  const config = loadGuardrailsConfig(tenant?.guardrails);
 
   return c.json({
     status: "ok",

@@ -4,31 +4,31 @@
 
 ```text
 chattr/
-├── apps/server/      # Hono server, APIs, guardrails, RAG, tenant config
+├── apps/server/      # Hono server, APIs, guardrails, RAG, instance config
 ├── packages/shared/  # Shared Zod schemas, tenant models, language helpers
 ├── packages/widget/  # Embeddable vanilla TS widget
 └── Dockerfile
 ```
 
-## Tenants
+## Instance Config
 
-Tenants live in [`apps/server/tenants.json`](../apps/server/tenants.json). Each tenant can define:
+The canonical source of truth lives in [`apps/server/src/instance/default/chattr.config.ts`](../apps/server/src/instance/default/chattr.config.ts).
 
-- `guardrailsPath`
+It defines the default tenant ID and every tenant's:
+
 - `dbPath`
 - `scrapeUrl`
 - `systemPrompt`
-- `welcomeMessage`
-- `starterQuestions`
-- `widget` theme defaults
+- `widget` copy and theme defaults
 - `escalation` contact options
 - `allowedOrigins`
+- `guardrails`
 
-If the client does not send `X-Chattr-Tenant`, Chattr falls back to the `default` tenant, or the first tenant in the file if no `default` key exists.
+If the client does not send `X-Chattr-Tenant`, Chattr falls back to `defaultTenantId`, then the `default` tenant, then the first tenant in the config.
 
 ## Guardrails
 
-By default Chattr loads [`apps/server/chattr.guardrails.json`](../apps/server/chattr.guardrails.json). You can also point a tenant at a different file with `guardrailsPath`, or override globally with `CHATTR_GUARDRAILS_PATH`.
+Guardrails now live inline in the canonical instance config, under each tenant's `guardrails` field.
 
 Example:
 
@@ -59,6 +59,8 @@ Example:
   }
 }
 ```
+
+Any missing guardrail fields are filled from the built-in defaults in [`apps/server/src/lib/guardrails/config.ts`](../apps/server/src/lib/guardrails/config.ts).
 
 For the full schema, see [`apps/server/src/lib/guardrails/types.ts`](../apps/server/src/lib/guardrails/types.ts).
 

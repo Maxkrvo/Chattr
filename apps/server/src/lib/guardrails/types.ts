@@ -53,7 +53,7 @@ export interface GuardrailResult {
   cannedResponse?: string;
 }
 
-export const guardrailsConfigSchema: z.ZodType<GuardrailsConfig> = z.object({
+const guardrailsConfigObject = z.object({
   identity: z.object({
     role: z.string().min(1),
     personality: z.string().optional(),
@@ -79,3 +79,7 @@ export const guardrailsConfigSchema: z.ZodType<GuardrailsConfig> = z.object({
     contentFiltering: z.boolean().optional(),
   }),
 });
+
+export const guardrailsConfigSchema: z.ZodType<GuardrailsConfig> = guardrailsConfigObject;
+export const partialGuardrailsConfigSchema = guardrailsConfigObject.deepPartial();
+export type PartialGuardrailsConfig = z.infer<typeof partialGuardrailsConfigSchema>;

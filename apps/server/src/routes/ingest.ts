@@ -30,6 +30,7 @@ ingestRoute.post("/", async (c) => {
     return c.json({ error: "Invalid request", details: parsed.error.flatten() }, 400);
   }
 
-  const result = await ingestDocuments(parsed.data.documents);
+  const tenant = c.get("tenant");
+  const result = await ingestDocuments(parsed.data.documents, tenant.dbPath);
   return c.json(result);
 });

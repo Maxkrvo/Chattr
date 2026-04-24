@@ -34,7 +34,7 @@ async function main() {
 
   const defaultTenant = getDefaultTenant();
   if (!defaultTenant) {
-    console.error("No default tenant configured in tenants.json. Run `pnpm onboard` first.");
+    console.error("No default tenant configured in the instance config. Run `pnpm onboard` first.");
     process.exit(1);
   }
   const [tenantId, tenant] = defaultTenant;

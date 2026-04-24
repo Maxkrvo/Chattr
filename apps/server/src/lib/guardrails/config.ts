@@ -1,9 +1,8 @@
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { z } from "zod";
-import { guardrailsConfigSchema, type GuardrailsConfig } from "./types";
-import { getEnv } from "../env";
-import { resolveFromServerRoot } from "../paths";
+import {
+  guardrailsConfigSchema,
+  type GuardrailsConfig,
+  type PartialGuardrailsConfig,
+} from "./types";
 
 const DEFAULT_CONFIG: GuardrailsConfig = {
   identity: {
@@ -26,56 +25,10 @@ const DEFAULT_CONFIG: GuardrailsConfig = {
   },
 };
 
-const configCache = new Map<string, GuardrailsConfig>();
-const partialGuardrailsConfigSchema = guardrailsConfigSchema as unknown as z.AnyZodObject;
-
-/**
- * Load guardrails config from a specific path, or fall back to
- * `chattr.guardrails.json` / `CHATTR_GUARDRAILS` env var / defaults.
- */
-export function loadGuardrailsConfig(configPath?: string): GuardrailsConfig {
-  const effectivePath = configPath
-    || getEnv("CHATTR_GUARDRAILS_PATH")
-    || "./chattr.guardrails.json";
-
-  const resolvedPath = resolveFromServerRoot(effectivePath);
-
-  const cached = configCache.get(resolvedPath);
-  if (cached) return cached;
-
-  let userConfig: Partial<GuardrailsConfig> = {};
-
-  if (existsSync(resolvedPath)) {
-    try {
-      const raw = readFileSync(resolvedPath, "utf-8");
-      const parsed = partialGuardrailsConfigSchema.partial().safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        throw new Error(parsed.error.message);
-      }
-      userConfig = parsed.data;
-      console.log(`[Chattr] Guardrails loaded from ${resolvedPath}`);
-    } catch (err) {
-      console.error(`[Chattr] Failed to parse guardrails config at ${resolvedPath}:`, err);
-    }
-  }
-
-  const envGuardrails = getEnv("CHATTR_GUARDRAILS");
-  if (Object.keys(userConfig).length === 0 && envGuardrails) {
-    try {
-      const parsed = partialGuardrailsConfigSchema.partial().safeParse(JSON.parse(envGuardrails));
-      if (!parsed.success) {
-        throw new Error(parsed.error.message);
-      }
-      userConfig = parsed.data;
-      console.log("[Chattr] Guardrails loaded from CHATTR_GUARDRAILS env var");
-    } catch (err) {
-      console.error("[Chattr] Failed to parse CHATTR_GUARDRAILS env var:", err);
-    }
-  }
-
-  const merged = guardrailsConfigSchema.parse(deepMerge(DEFAULT_CONFIG, userConfig));
-  configCache.set(resolvedPath, merged);
-  return merged;
+export function loadGuardrailsConfig(config?: PartialGuardrailsConfig): GuardrailsConfig {
+  return guardrailsConfigSchema.parse(
+    deepMerge(DEFAULT_CONFIG, config ?? {})
+  );
 }
 
 function deepMerge(target: Record<string, any>, source: Record<string, any>): Record<string, any> {

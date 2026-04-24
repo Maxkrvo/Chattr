@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "fs";
 import { resolve, extname } from "path";
 import { ingestDocuments } from "../lib/rag/ingest";
+import { getDefaultTenant, getTenantConfig } from "../lib/tenant";
 
 interface ScrapedPage {
   url: string;
@@ -9,11 +10,19 @@ interface ScrapedPage {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const rawArgs = process.argv.slice(2);
+  const { args, tenantId } = parseArgs(rawArgs);
 
   if (args.length === 0) {
-    console.error("Usage: pnpm ingest <path-to-file-or-directory>");
+    console.error("Usage: pnpm ingest [--tenant <id>] <path-to-file-or-directory>");
     console.error("Supported formats: .txt, .md, .json (scraper output)");
+    process.exit(1);
+  }
+
+  const resolvedTenant = tenantId ? getTenantConfig(tenantId) : getDefaultTenant()?.[1];
+  const resolvedTenantId = tenantId || getDefaultTenant()?.[0];
+  if (!resolvedTenant || !resolvedTenantId) {
+    console.error(`Unknown tenant: ${tenantId}`);
     process.exit(1);
   }
 
@@ -33,6 +42,7 @@ async function main() {
   }
 
   console.log(`Found ${files.length} file(s) to ingest...`);
+  console.log(`Target tenant: ${resolvedTenantId} (${resolvedTenant.dbPath})`);
 
   const documents = files.flatMap((filePath) => {
     const ext = extname(filePath).toLowerCase();
@@ -54,7 +64,7 @@ async function main() {
     }];
   });
 
-  const result = await ingestDocuments(documents);
+  const result = await ingestDocuments(documents, resolvedTenant.dbPath);
   console.log(`Done! Ingested ${result.chunksIngested} chunks from ${files.length} file(s).`);
 }
 
@@ -72,6 +82,23 @@ function collectFiles(dir: string, out: string[]) {
       }
     }
   }
+}
+
+function parseArgs(rawArgs: string[]): { args: string[]; tenantId?: string } {
+  const args: string[] = [];
+  let tenantId: string | undefined;
+
+  for (let i = 0; i < rawArgs.length; i++) {
+    if (rawArgs[i] === "--tenant") {
+      tenantId = rawArgs[i + 1];
+      i++;
+      continue;
+    }
+
+    args.push(rawArgs[i]);
+  }
+
+  return { args, tenantId };
 }
 
 main().catch((err) => {

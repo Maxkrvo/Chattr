@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 function hasServerFiles(candidate: string) {
-  return existsSync(resolve(candidate, "tenants.json"));
+  return existsSync(resolve(candidate, ".env.example"))
+    || existsSync(resolve(candidate, "public", "demo.html"));
 }
 
 function detectServerRoot() {

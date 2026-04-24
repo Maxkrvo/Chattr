@@ -38,7 +38,7 @@ export async function handleChatRequest(c: Context) {
   }
 
   const language = detectChatLanguage(lastUserMessage.content);
-  const config = loadGuardrailsConfig(tenant.guardrailsPath);
+  const config = loadGuardrailsConfig(tenant.guardrails);
 
   const inputResult = runInputGuardrails({
     userMessage: lastUserMessage.content,
@@ -99,7 +99,7 @@ export async function handleChatRequest(c: Context) {
     });
   }
 
-  const operatorPrompt = tenant.systemPrompt || getEnv("CHATTR_SYSTEM_PROMPT");
+  const operatorPrompt = tenant.systemPrompt;
   const systemPrompt = buildSystemPrompt({
     config,
     language,

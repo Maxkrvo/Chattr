@@ -23,23 +23,6 @@ export const tenantWidgetDefaultsSchema = z.object({
 });
 export type TenantWidgetDefaults = z.infer<typeof tenantWidgetDefaultsSchema>;
 
-export const tenantConfigSchema = z.object({
-  name: z.string().min(1),
-  guardrailsPath: z.string().min(1),
-  dbPath: z.string().min(1),
-  scrapeUrl: z.string().url(),
-  systemPrompt: z.string().optional(),
-  escalation: tenantEscalationSchema.optional(),
-  welcomeMessage: z.string().optional(),
-  starterQuestions: z.array(z.string()).optional(),
-  widget: tenantWidgetDefaultsSchema.optional(),
-  allowedOrigins: z.array(z.string().min(1)).optional(),
-});
-export type TenantConfig = z.infer<typeof tenantConfigSchema>;
-
-export const tenantRegistrySchema = z.record(z.string(), tenantConfigSchema);
-export type TenantRegistry = z.infer<typeof tenantRegistrySchema>;
-
 export const tenantBootstrapSchema = z.object({
   tenantId: z.string().min(1),
   name: z.string().min(1),
@@ -47,7 +30,14 @@ export const tenantBootstrapSchema = z.object({
 });
 export type TenantBootstrap = z.infer<typeof tenantBootstrapSchema>;
 
-export function buildTenantWidgetDefaults(tenant: TenantConfig): TenantWidgetDefaults {
+export interface TenantWidgetSource {
+  widget?: TenantWidgetDefaults;
+  escalation?: TenantEscalation;
+  welcomeMessage?: string;
+  starterQuestions?: string[];
+}
+
+export function buildTenantWidgetDefaults(tenant: TenantWidgetSource): TenantWidgetDefaults {
   return {
     theme: tenant.widget?.theme,
     bubbleMessage: tenant.widget?.bubbleMessage,

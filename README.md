@@ -33,9 +33,9 @@ pnpm install
 pnpm onboard
 ```
 
-`pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and patches `apps/server/tenants.json`, then offers to seed bundled demo content so the bot answers questions out of the box. Re-run any time to update.
+`pnpm onboard` is interactive. It asks for your model provider (OpenAI, Anthropic, Azure OpenAI, or Ollama), API key, branding, and a site URL to scrape. It writes `apps/server/.env` and rewrites `apps/server/src/instance/default/chattr.config.ts`, then offers to seed bundled demo content so the bot answers questions out of the box. Re-run any time to update.
 
-Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env`, edit `apps/server/tenants.json`, then run `pnpm seed-demo` to load the bundled FAQ content (or `pnpm --filter @chattr/server scrape-ingest --tenant default` to scrape your own site).
+Prefer manual setup? Copy `apps/server/.env.example` to `apps/server/.env`, edit `apps/server/src/instance/default/chattr.config.ts`, then run `pnpm seed-demo` to load the bundled FAQ content (or `pnpm --filter @chattr/server scrape-ingest --tenant default` to scrape your own site).
 
 Then build and run:
 
@@ -75,7 +75,7 @@ Useful attributes:
 - `data-theme-avatar` avatar image URL override
 - `data-language` force `en` or `nl`
 
-If you want the widget to use tenant defaults such as avatar, starter questions, and escalation links, keep `data-tenant` aligned with `apps/server/tenants.json`.
+If you want the widget to use tenant defaults such as avatar, starter questions, and escalation links, keep `data-tenant` aligned with the tenant keys in `apps/server/src/instance/default/chattr.config.ts`.
 
 ## Scraping
 
@@ -85,6 +85,7 @@ Manual ingest:
 
 ```bash
 pnpm --filter @chattr/server ingest ./path/to/docs
+pnpm --filter @chattr/server ingest --tenant default ./path/to/docs
 ```
 
 Scrape and ingest the default tenant:
