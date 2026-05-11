@@ -8,6 +8,6 @@
     "typecheck": "../widget/node_modules/.bin/tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^3"
+    "zod": "^4"
   }
 }
